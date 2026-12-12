@@ -13,3 +13,7 @@
   font-size: 14px;
   font-weight: 500;
 }
+
+.goat.svg-container svg path {
+  stroke-width: 1.4;
+}
