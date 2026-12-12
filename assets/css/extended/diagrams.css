@@ -9,8 +9,8 @@
   margin: 0 auto;
   max-width: 100%;
   height: auto;
-  font-family: inherit;
-  font-size: 14px;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 13px;
   font-weight: 500;
 }
 
