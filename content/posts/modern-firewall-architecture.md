@@ -61,7 +61,7 @@ In a traditional perimeter model, enforcement happens at a handful of centralize
 * **Hairpinning and bottlenecks:** Routing every service-to-service flow through a central firewall appliance adds latency, burns bandwidth, and turns the firewall into a high-impact single point of failure.
 * **Elastic scale:** Central appliances scale vertically (bigger hardware) and struggle to keep pace with auto-scaling fleets.
 
-Modern firewalls invert this by pushing enforcement directly to the edge: onto every host kernel, hypervisor vSwitch, container network interface, or SmartNIC/DPU. Every workload carries its own local policy boundary, making **microsegmentation** practical at scale without forcing traffic through a central chokepoint. In practice, east-west flows are typically evaluated twice (once on the source workload's egress path and once on the destination workload's ingress path), with each side maintaining its own connection-tracking state.
+Modern firewalls invert this by pushing enforcement directly to the edge: onto every host kernel, hypervisor vSwitch, workload sidecar proxy, or SmartNIC/DPU. Every workload carries its own local policy boundary, making **microsegmentation** practical at scale without forcing traffic through a central chokepoint. Where that edge sits also defines the firewall's isolation boundary: enforcing in a hypervisor vSwitch or SmartNIC/DPU keeps policy outside a tenant VM's kernel so a compromised guest cannot tamper with it, whereas an in-guest host agent or sidecar shares a trust boundary with the host or workload. In practice, east-west flows are typically evaluated twice (once on the source workload's egress path and once on the destination workload's ingress path), with each side maintaining its own connection-tracking state.
 
 ### The Trade-Off: Control Plane vs. Data Plane
 
@@ -77,7 +77,7 @@ A single firewall appliance has one rule base and atomic policy commits. A distr
 
 Low-level packet filters like `iptables` or raw `nftables` expose imperative rule pipelines. Operators explicitly wire together tables, netfilter hooks, custom chains, jump targets, NAT rules, and connection-tracking states. The firewall does exactly what you tell it to do, in the exact order you wrote it. One misplaced rule or missing `RETURN` can silently break unrelated traffic.
 
-Modern firewalls separate **what users author** from **what the kernel executes**. Rather than programming packet-traversal logic, users declare high-level intent (*"the checkout service may talk to the payments database on port 5432"*), stored in version-controlled APIs or Git. The control plane compiles that intent into whatever low-level mechanism the data plane uses underneath: `nftables`, eBPF programs, Open vSwitch flows, or hardware ASIC tables.
+Modern firewalls separate **what users author** from **what the data plane executes**. Rather than programming packet-traversal logic or wiring up stateful `ESTABLISHED,RELATED` return-traffic rules by hand, users declare high-level intent (*"the checkout service may talk to the payments database on port 5432"*), stored in version-controlled APIs or Git. The control plane compiles that intent into whatever low-level mechanism the data plane uses underneath: `nftables`, eBPF programs, Open vSwitch flows, or hardware ASIC tables.
 
 ### The Simplicity Spectrum: Flat Allow-Lists vs. Layered Guardrails
 
@@ -98,7 +98,7 @@ Modern firewalls introduce an abstraction layer so policies target *what a workl
 
 * **Selectors, labels, and tags:** Rules match dynamic attributes (`env=prod`, `app=api`, or cloud security-group membership) rather than hardcoded CIDRs.
 * **Named ports:** Policies reference logical port names (`https`, `metrics`) instead of duplicating raw port numbers across dozens of manifests.
-* **DNS / FQDN-aware egress:** External SaaS and cloud APIs sit behind rotating CDN IPs where static IP allow-lists break constantly. Modern firewalls enforce FQDNs dynamically by intercepting DNS responses or inspecting TLS SNI, though both approaches are trickier than static CIDRs: DNS-based tracking wrestles with short TTLs, geo-DNS differences, and shared CDN IPs, while SNI inspection covers only TLS, breaks under Encrypted Client Hello, and can be spoofed unless validated.
+* **DNS / FQDN-aware egress:** External SaaS and cloud APIs sit behind rotating CDN IPs where static IP allow-lists break constantly. Modern firewalls enforce FQDNs dynamically by intercepting DNS responses inline, polling DNS from the control plane, or inspecting TLS SNI. Each approach is trickier than static CIDRs: DNS-based tracking wrestles with short TTLs, shared CDN IPs, and workloads bypassing managed resolvers (via custom DNS or DoH/DoT), and out-of-band polling can additionally miss geo-DNS or round-robin results. SNI inspection covers only TLS, breaks under Encrypted Client Hello, and can be spoofed unless validated.
 * **Cryptographic workload identity and L7 context:** Where L3/L4 filtering is too coarse, modern architectures bind policy to cryptographic identities (such as SPIFFE/mTLS certificates) and application-layer attributes like HTTP methods, paths, or gRPC services.
 
 ### What Abstractions Demand Under the Hood
@@ -106,7 +106,7 @@ Modern firewalls introduce an abstraction layer so policies target *what a workl
 Abstractions do not magically disappear at the NIC: packets on the wire still carry IP addresses, ports, protocol headers, or TLS handshakes. Enforcing workload identity therefore relies on one of two wire models:
 
 1. **Control-plane IP translation (reconciliation loop):** Systems like AWS Security Groups or IP-set-based CNIs watch cloud or orchestrator inventory in real time. Whenever a workload starts, stops, or changes labels, the controller recomputes the affected IP sets and pushes incremental updates to every relevant enforcement point. Because packets on the wire still carry only IPs, fast convergence is critical to avoid stale-IP and IP-reuse race windows.
-2. **In-band / wire-carried identity:** Other designs carry identity directly on the wire, either by encoding a numeric security identity in overlay headers (such as VXLAN or Geneve) or by terminating mTLS with SPIFFE certificates at a proxy. For overlay-encoded identities, this decouples ingress enforcement from source IP churn (the sender's egress path still typically uses a local IP-to-identity map to authorize the destination) at the cost of encapsulation overhead—and cleartext overlay headers still rely on a trusted underlay or tunnel encryption (such as IPsec or WireGuard) to prevent spoofing. Terminating mTLS at a proxy authenticates both peers cryptographically, trading IP dependence altogether for TLS and user-space proxy overhead.
+2. **In-band / wire-carried identity:** Other designs carry identity directly on the wire, either by encoding a numeric security identity in overlay headers (such as VXLAN or Geneve) or by terminating mTLS with SPIFFE certificates at a proxy. Overlay-encoded identities decouple ingress enforcement from source IP churn at the cost of encapsulation overhead, though the sender's egress path still typically uses a local IP-to-identity map to authorize the destination. Because cleartext overlay headers can be forged on an untrusted network, they also depend on a trusted underlay or tunnel encryption (such as IPsec or WireGuard). Terminating mTLS at a proxy authenticates both peers cryptographically, removing IP dependence altogether in exchange for TLS and user-space proxy overhead.
 
 Both models also expand the firewall's trust boundary to the **metadata itself**. Selector-based security is only as trustworthy as the access controls protecting those labels or tags: if an unprivileged user can freely attach `role=database-admin` to a workload, label-based rules can be bypassed. Strong RBAC on metadata, or attested cryptographic identities, becomes a core part of the security architecture.
 
@@ -117,7 +117,9 @@ In stateful firewalls (including `iptables`), established flows take the connect
 Modern data planes avoid both bottlenecks by separating policy logic from endpoint membership and compiling lookups into **indexed data structures**:
 
 * **Indexed set and prefix lookups:** Endpoint membership and CIDRs live in hash maps, longest-prefix-match (LPM) tries, or balanced-tree sets inside `nftables`, eBPF/XDP maps, or SmartNIC/DPU tables. Hash lookups stay `O(1)`, LPM tries scale with address prefix width (`O(W)`) rather than rule count, and interval sets stay `O(log n)`. Endpoint churn becomes an incremental map update instead of a full rule reload.
-* **Pre-computed identity maps and flow caches:** Arbitrary multi-dimensional policy classification (combining wildcards, port ranges, and tiered precedence) is not universally `O(1)`. Modern engines work around this by flattening effective policy per workload or security identity at the control plane—turning data-plane evaluation into identity-keyed map lookups like `(src_id, dst_id, proto, port)` or compiled per-endpoint eBPF programs—or by relying on megaflow caches (as in OVS) to keep the hot path fast.
+* **Pre-computed identity maps and flow caches:** Arbitrary multi-dimensional policy classification (combining wildcards, port ranges, and tiered precedence) is not universally `O(1)`. Modern engines work around this by flattening effective policy per workload or security identity at the control plane, turning data-plane evaluation into identity-keyed map lookups like `(src_id, dst_id, proto, port)` or compiled per-endpoint eBPF programs. Other designs, such as OVS, rely on megaflow caches to keep the hot path fast after the first packet classifies a flow.
+
+These optimizations shift complexity from the packet hot path into compilation, memory, and cache management. Flattening rules across many identities, CIDRs, or port ranges can drive combinatorial map growth and bump into eBPF map limits or verifier/recompilation overhead during policy churn, while flow-cache designs like OVS must guard against user-space upcall storms during traffic bursts or port scans.
 
 Beyond faster rule lookups, programmable data planes like eBPF/XDP also make it possible to optimize specialized traffic paths—such as [bypassing connection tracking](calico-untracked-policy.md) for high-volume stateless traffic where stateful tracking itself becomes the bottleneck.
 
@@ -125,7 +127,7 @@ Beyond faster rule lookups, programmable data planes like eBPF/XDP also make it 
 
 With a single perimeter firewall, debugging meant SSHing into one box and running `tcpdump` or reading one syslog stream. With distributed enforcement and ephemeral IPs, raw packet captures are nearly useless: seeing a dropped packet from `10.244.3.91` tells you nothing ten minutes later when that IP belongs to a different container.
 
-Modern firewall architectures treat **identity-enriched observability** as a core component, not an afterthought. Each local data plane exports flow telemetry enriched with workload metadata (service name, labels, namespace/account) and the exact **policy verdict**, identifying *which* rule allowed or dropped the flow. Without that attribution layer, distributed microsegmentation quickly becomes undebuggable.
+Modern firewall architectures treat **identity-enriched observability** as a core component, not an afterthought. Each node exports flow telemetry enriched with workload metadata (service name, labels, namespace/account) and the exact **policy verdict**, identifying *which* rule allowed or dropped the flow. Without that attribution layer, distributed microsegmentation quickly becomes undebuggable.
 
 Doing this without hurting packet throughput requires keeping enrichment off the hot path—and handling two practical edge cases:
 
@@ -138,11 +140,11 @@ Modern firewalls are defined less by a specific product or kernel hook and more 
 
 | Dimension | Legacy Firewall | Modern Firewall |
 | :--- | :--- | :--- |
-| **Enforcement point** | Centralized perimeter chokepoint | Distributed across every host, vSwitch, or NIC |
-| **State & updates** | Single box, imperative CLI/GUI edits | Control/data plane split, continuous declarative reconciliation |
-| **Policy model** | Imperative packet pipelines (`iptables`-style chains) | Declarative intent (flat allow-lists, layered with tiers when needed) |
+| **Enforcement point** | Centralized perimeter chokepoint | Distributed across every host, vSwitch, proxy, or NIC |
+| **State & updates** | Centralized appliance / HA pair, atomic local commits | Control/data plane split, continuous declarative reconciliation |
+| **Policy model** | Ordered rule lists or imperative packet pipelines (e.g., `iptables`) | Declarative intent (flat allow-lists, layered with tiers when needed) |
 | **Targeting** | Static IPs, CIDRs, and raw port numbers | Labels/selectors, named ports, FQDNs, and cryptographic identity |
-| **Data-plane lookup** | Linear rule traversal on new flows, full-table reloads (`iptables`) | Indexed IP sets, LPM tries, and identity-keyed maps with incremental updates |
+| **Data-plane lookup** | Ordered ACL lists / linear chains (e.g., `iptables`), TCAM limits or full-table reloads | Indexed IP sets, LPM tries, and identity-keyed maps with incremental updates |
 | **Observability** | Central packet logs tied to IPs | Distributed flow logs enriched with workload identity and policy verdicts |
 
 By moving enforcement to the edge, expressing rules declaratively, and targeting workload identity instead of network addresses, modern firewalls align security with how cloud infrastructure actually runs—trading central bottlenecks for the far more interesting engineering problem of building fast, consistent, observable distributed policy engines.
