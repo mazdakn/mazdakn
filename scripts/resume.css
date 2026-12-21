@@ -1,0 +1,105 @@
+@page {
+  size: letter;
+  margin: 0.45in 0.55in;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  color: #1a1a1a;
+  font-family: "Lato", "Liberation Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 9.2pt;
+  line-height: 1.32;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Name header */
+h1 {
+  margin: 0 0 3pt 0;
+  font-size: 19pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #111827;
+  text-align: center;
+}
+
+/* Contact line immediately under name */
+h1 + p {
+  margin: 0 0 8pt 0;
+  text-align: center;
+  font-size: 8.8pt;
+  color: #374151;
+}
+
+/* Summary paragraph */
+h1 + p + p {
+  margin: 0 0 8pt 0;
+  color: #1f2937;
+}
+
+/* Section headings */
+h2 {
+  margin: 9pt 0 4pt 0;
+  padding-bottom: 2pt;
+  font-size: 10pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #111827;
+  border-bottom: 1pt solid #d1d5db;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+/* Role / education / skills paragraphs */
+p {
+  margin: 6pt 0 2pt 0;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+h2 + p {
+  margin-top: 3pt;
+}
+
+/* Links */
+a {
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+strong {
+  font-weight: 700;
+  color: #111827;
+}
+
+/* Lists */
+ul {
+  margin: 1.5pt 0 4pt 0;
+  padding-left: 14pt;
+}
+
+li {
+  margin: 1.5pt 0;
+}
+
+/* Loose lists in CommonMark wrap items in <p> */
+li > p {
+  margin: 0;
+  break-after: auto;
+  page-break-after: auto;
+}
+
+/* Nested sub-lists (e.g. Policy Engine, Routing, etc.) */
+ul ul {
+  margin: 1pt 0 3pt 0;
+  padding-left: 14pt;
+}
+
+ul ul li {
+  margin: 1pt 0;
+}

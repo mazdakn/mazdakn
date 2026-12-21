@@ -47,6 +47,12 @@ jobs:
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v5
+      - name: Install Pandoc and Lato font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pandoc fonts-lato
+      - name: Build resume PDF
+        run: ./scripts/build-resume.sh
       - name: Build with Hugo
         run: |
           hugo \

@@ -29,4 +29,4 @@ Check out my [GitHub] for recent work, or connect with me on [LinkedIn]. For a f
 [Chalmers University of Technology]: https://www.chalmers.se/en/
 [GitHub]: https://github.com/mazdakn
 [LinkedIn]: https://www.linkedin.com/in/mazdakn/
-[resume]: https://drive.google.com/file/d/1HOWM9vcwScF6BEWcyVe9Dp5uQLK8VJUp/view?usp=sharing
+[resume]: /resume.pdf
