@@ -3,6 +3,7 @@ title: "Tiered Network Policy: Scaling Kubernetes Security"
 date: 2026-07-08
 tags: ["kubernetes", "firewall", "networking", "security"]
 aliases: ["/posts/tiered-policies-part-1/"]
+canonicalURL: "https://www.tigera.io/blog/tiered-network-policy-scaling-kubernetes-security/"
 ---
 
 As Kubernetes clusters scale from a few development sandboxes to massive, multi-tenant production environments, platform teams often find themselves facing a configuration management crisis. A small number of microservices suddenly demand hundreds of individual Kubernetes NetworkPolicy objects. Managing them becomes operationally expensive, auditing them is difficult, and a single developer misconfiguration can easily drop critical production traffic or open a massive security hole.

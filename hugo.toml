@@ -19,6 +19,7 @@ enableGitInfo = true
   ShowPostNavLinks = true
   ShowCodeCopyButtons = true
   ShowRssButtonInSectionTermList = true
+  ShowCanonicalLink = true
 
 [params.assets]
   favicon = 'icons/favicon.ico'
