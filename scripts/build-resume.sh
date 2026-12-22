@@ -45,7 +45,7 @@ EOF
 </head>
 <body>
 EOF
-  pandoc -f commonmark -t html5 "$INPUT"
+  pandoc -f commonmark+yaml_metadata_block -t html5 "$INPUT"
   cat <<'EOF'
 </body>
 </html>
