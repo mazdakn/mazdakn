@@ -74,7 +74,7 @@ of the epilogue programs is executed.
 
 ### doNotTrack Policy with deny action
 
-If the packet matches one for the doNotTrack policies with drop action, the execution moves to the
+If the packet matches one of the doNotTrack policies with drop action, the execution moves to the
 drop program to simply return `XDP_DROP` for dropping packets. It is possible to drop packets directly in the
 policy program, but a dedicated program is used instead for debugging purposes like logging
 and keeping a counter of dropped packets.
@@ -120,13 +120,13 @@ int calico_xdp_accepted_entrypoint(struct xdp_md *xdp)
   // 2 - Share with TC the packet is already accepted and accept it there too.
   xdp2tc_set_metadata(xdp, CALI_META_ACCEPTED_BY_XDP);
 
-  // 3 - Return XDP_PASS to let packet through to the next layer which TC
+  // 3 - Return XDP_PASS to let packet through to the next layer which is TC
   return XDP_PASS;
 }
 ```
 
 TC programs detect the flag in the metadata at an early stage, which signals the packet is already
-accepted by a doNotTrack policy in a XDP program, so it allows the packet to move on to upper layers.
+accepted by a doNotTrack policy in an XDP program, so it allows the packet to move on to upper layers.
 This step happens at the beginning of the TC program, so no more processing, such as conntrack operations,
 is performed.
 
@@ -146,12 +146,12 @@ Moreover, at this stage, the packet mark is set to `CALI_SKB_MARK_BYPASS` to tel
 to not track the packet - in case BPF cannot forward the packet on its own. This mark is checked later
 on by an iptables rule in the prerouting hook of the raw table, to identify the packets that matched
 with a doNotTrack policy, and jump to a custom table, where the packet mark is cleared, and
-the Linux conntrack is notified to not to track this packet:
+the Linux conntrack is notified not to track this packet:
 
 ```bash
 -A cali-PREROUTING -m mark --mark CALI_SKB_MARK_BYPASS -g cali-untracked-policy
 
--A cali-untracked-policy -j MARK --set-xmark 0x0/0x0
+-A cali-untracked-policy -j MARK --set-xmark 0x0/CALI_SKB_MARK_BYPASS
 -A cali-untracked-policy -j NOTRACK
 ```
 
@@ -200,7 +200,7 @@ There are two key elements affecting the performance of untracked policies:
 2. Policy enforcement point
 
 Firstly, most network systems take advantage of connection tracking to reduce per packet processing.
-However, for few niche applications such as the ones that generate a huge amount of short lived
+However, for a few niche applications such as the ones that generate a huge amount of short lived
 connections per second like some databases, it’s faster to process each packet independently rather
 than keeping track of connections. Calico doNotTrack policies with Accept action targets this sort of
 application.
@@ -215,4 +215,4 @@ Connection tracking is an essential part of a network system. However, there are
 against a DDoS attack which negates its benefits. In this post, we explored how Calico eBPF dataplane
 uses XDP hooks to implement its stateless firewalling, i.e. doNotTrack policies. Using XDP which is
 the earliest point of execution for an eBPF program boosts the performance substantially in the
-ingress path, specially with Drop action.
+ingress path, especially with the Drop action.
