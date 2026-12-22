@@ -2,7 +2,6 @@
 title: "Operating a Tiered Firewall at Scale: Debugging, Shadow Rules, and Ownership"
 date: 2026-07-09
 draft: true
-series: "Tiered Network Policy"
 tags: ["firewall", "networking", "security", "kubernetes"]
 aliases: ["/posts/tiered-policies-part-2/"]
 ---

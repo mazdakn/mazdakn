@@ -1,36 +1,35 @@
-# Sample workflow for building and deploying a Hugo site to GitHub Pages
+# Build and deploy the Hugo site (and resume PDF) to GitHub Pages
 name: Deploy Hugo site to Pages
 
 on:
-  # Runs on pushes targeting the default branch
   push:
     branches:
       - main
     paths-ignore:
       - 'README.md'
-
-  # Allows you to run this workflow manually from the Actions tab
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - 'README.md'
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
+# Keep production Pages deploys serialized (never cancel in-progress deploys),
+# while allowing PR validation builds to run independently and cancel stale runs.
 concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Default to bash
 defaults:
   run:
     shell: bash
 
 jobs:
-  # Build job
   build:
     runs-on: ubuntu-latest
     env:
@@ -40,34 +39,48 @@ jobs:
     steps:
       - name: Install Hugo CLI
         run: |
-          wget -O ${{ runner.temp }}/hugo.deb https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_extended_${HUGO_VERSION}_linux-amd64.deb \
-          && sudo dpkg -i ${{ runner.temp }}/hugo.deb
+          DEB="hugo_extended_${HUGO_VERSION}_linux-amd64.deb"
+          BASE="https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}"
+          curl -fsSL -o "${{ runner.temp }}/${DEB}" "${BASE}/${DEB}"
+          curl -fsSL -o "${{ runner.temp }}/checksums.txt" "${BASE}/hugo_${HUGO_VERSION}_checksums.txt"
+          (cd "${{ runner.temp }}" && grep "[[:space:]]${DEB}\$" checksums.txt | sha256sum --check -)
+          sudo dpkg -i "${{ runner.temp }}/${DEB}"
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Setup Pages
+        if: github.event_name != 'pull_request'
         id: pages
         uses: actions/configure-pages@v5
-      - name: Install Pandoc and Lato font
+      - name: Install resume build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pandoc fonts-lato
+          if ! command -v google-chrome >/dev/null 2>&1 \
+             && ! command -v google-chrome-stable >/dev/null 2>&1 \
+             && ! command -v chromium >/dev/null 2>&1 \
+             && ! command -v chromium-browser >/dev/null 2>&1; then
+            curl -fsSL -o "${{ runner.temp }}/chrome.deb" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get install -y --no-install-recommends "${{ runner.temp }}/chrome.deb"
+          fi
       - name: Build resume PDF
         run: ./scripts/build-resume.sh
       - name: Build with Hugo
         run: |
-          hugo \
-            --gc \
-            --minify \
-            --baseURL "${{ steps.pages.outputs.base_url }}/"
+          if [ -n "${{ steps.pages.outputs.base_url }}" ]; then
+            hugo --gc --minify --baseURL "${{ steps.pages.outputs.base_url }}/"
+          else
+            hugo --gc --minify
+          fi
       - name: Upload artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./public
 
-  # Deployment job
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

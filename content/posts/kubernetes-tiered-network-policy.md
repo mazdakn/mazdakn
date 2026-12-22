@@ -1,7 +1,6 @@
 ---
 title: "Tiered Network Policy: Scaling Kubernetes Security"
 date: 2026-07-08
-series: "Tiered Network Policy"
 tags: ["kubernetes", "firewall", "networking", "security"]
 aliases: ["/posts/tiered-policies-part-1/"]
 ---

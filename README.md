@@ -1,8 +1,8 @@
 ### Hi!
 
-- I'm a site reliability engineer and system developer with specialization in networks and communication systems.
-- I’m currently working on [Tailscale], developing its networking features.
-- I enjoy studying, building and developing network systems using Linux, C, Golang, and other open source solutions like [Project Calico].
+- I'm a network and systems engineer building distributed systems, Linux kernel data planes, and cloud-native networking infrastructure.
+- I'm currently a Member of Technical Staff at [Tailscale], working on networking features.
+- I enjoy designing and building network systems with Linux, eBPF/XDP, C, and Go, and previously served as a core maintainer of [Project Calico].
 - You can find more information about me on my [website], in my [resume], and on [LinkedIn].
 
 [website]: https://www.mazdak.tech
