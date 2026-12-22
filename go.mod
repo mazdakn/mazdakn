@@ -1,4 +1,4 @@
-module github.com/mazdakn/mazdakn.github.io
+module github.com/mazdakn/mazdakn
 
 go 1.21
 
