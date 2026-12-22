@@ -38,7 +38,7 @@ The execution is fast, because firstly, the main and epilogue programs are fairl
 instructions. No additional processing normally performed in TC programs, like connection tracking
 or NAT are executed. Secondly, the policy program only includes doNotTrack policies and not other
 types of policies, which usually are fewer. The following shows the skeleton of the main programs
-([source](https://github.com/projectcalico/calico/blob/master/felix/bpf-gpl/xdp.c)).
+([source](https://github.com/projectcalico/calico/blob/4bbda7d465f5df20ffb18c2f7b897cf899e9bc46/felix/bpf-gpl/xdp.c)).
 
 ```c
 SEC("xdp/calico_entrypoint")
